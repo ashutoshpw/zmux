@@ -83,3 +83,20 @@
   remote terminal interaction. The source-pinned artifact is verified and is not notarized.
 - Future serving-database or service mutations require separate approval. The 2026-10-19
   activation was explicitly approved and completed; see [activation receipt](references/activation-receipt.md).
+
+## Cloudflare and bring-your-own InstaBox follow-up
+
+The [Cloudflare candidate](../../../../services/cloudflare/README.md) adds an independent
+Worker, D1 authentication and shortcut store, per-owner SQLite Durable Objects and an
+optional WebSocket interface. HTTP polling remains available to existing macOS clients.
+The local launcher uses the user's own InstaBox CLI and SSH. Machine credentials stay local.
+
+Verified Node 24.22.3, frozen package versions, two local Wrangler migrations, a dry-run
+Worker bundle and 10 automated checks against isolated workerd/D1/DO and CLI fixtures.
+The browser signup, shortcut save/reload/forget and sign-out flow passed in headless Chromium
+at 390 px. The Rust and AppKit owners are unchanged. Local scripts/check stopped at missing
+Cargo. Cloudflare CI packages the Worker and launcher independently of the desktop build.
+
+Pending separate approval and verification of an owned staging target, migration of any
+existing accounts and revocations, native-to-Worker two-Mac acceptance, and a real provider
+certificate/PTY, pause/resume and reattach test. No public route, deployment or VM was created.
