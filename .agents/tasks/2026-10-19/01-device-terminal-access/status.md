@@ -83,3 +83,7 @@
   remote terminal interaction. The source-pinned artifact is verified and is not notarized.
 - Future serving-database or service mutations require separate approval. The 2026-10-19
   activation was explicitly approved and completed; see [activation receipt](references/activation-receipt.md).
+
+## Cloud readiness follow-up
+
+See [isolated image and account validation](references/cloud-readiness.md). Physical and public client acceptance remain open.

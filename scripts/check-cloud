@@ -10,4 +10,9 @@ bun install --frozen-lockfile
 bun run migrate
 bun run typecheck
 bun test
-docker build --tag zmux-control-plane:check .
+set --
+if [ -n "${ZMUX_BUILD_CA_FILE:-}" ]; then
+  set -- --secret "id=registry_ca,src=$ZMUX_BUILD_CA_FILE"
+fi
+docker build "$@" --tag zmux-control-plane:check .
+../../scripts/test-cloud-image zmux-control-plane:check

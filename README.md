@@ -81,8 +81,8 @@ No window needed. Details: [prototype limits](docs/terminal-prototype.md).
 | SSH workspaces (`zmux ssh`) | ✅ (a subset of OpenSSH options) |
 | Automation CLI over a local socket | ✅ (incomplete command set) |
 | Scheduled messages to remote tmux panes | ✅ |
-| Remote terminal access between devices | 🚧 in progress |
-| Cloud sync and accounts | 🚧 built, not yet hosted |
+| Remote terminal access between devices | 🚧 opt-in Mac relay implemented, physical validation pending |
+| Cloud accounts and devices | 🚧 local service implemented, hosted rollout pending |
 | Mobile clients | 🗓 planned |
 
 ## Using zmux
@@ -126,7 +126,7 @@ See [local control](docs/local-control.md) for the CLI and socket access modes,
 
 ## What's next
 
-Remote terminal transport, cloud hosting, mobile clients, and polish on input methods
+Physical two-Mac validation, cloud hosting, mobile clients, and polish on input methods
 and accessibility are still ahead. The next public build waits until native, remote and
 stability testing all pass.
 
@@ -150,7 +150,7 @@ Mac running macOS 14+.
   (`crates/session-runtime`), and the C bridge to Swift (`crates/native-bridge`).
 - **Swift/AppKit app:** `apps/macos`. It handles presentation only and shares actions
   with the Rust core.
-- **Cloud service:** `services/control-plane` (identity and device registry).
+- **Cloud service:** `services/control-plane` (identity, device registry and encrypted relay).
 
 More: [architecture](docs/architecture.md) ·
 [native bridge](docs/native-bridge.md) · [dependencies](docs/dependencies.md) ·
