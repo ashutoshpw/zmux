@@ -151,6 +151,7 @@ async function nativeToken(cookie: string): Promise<string> {
 
 beforeAll(() => {
   server = Bun.serve({
+    hostname: config.host,
     port: config.port,
     maxRequestBodySize: MAX_RELAY_BODY_BYTES,
     fetch: (request) => {
@@ -502,6 +503,33 @@ describe("authenticated encrypted terminal relay", () => {
     const foreignDevice = (await registerDevice(foreignToken)).device!;
     const crossing = await sendRelayRequest(pair.senderToken, pair.sender, relayBody(crypto.randomUUID(), foreignDevice));
     expect(crossing.status).toBe(404);
+  });
+
+  test("keeps online hosts and claimed work private across accounts and device revocation", async () => {
+    const owner = await sharedPair("relay-owner@example.com");
+    const other = await sharedPair("relay-other@example.com");
+    const devices = await fetch(`${origin}/v1/devices`, {
+      headers: { authorization: `Bearer ${other.senderToken}` },
+    });
+    expect(devices.status).toBe(200);
+    const list = await devices.json() as { devices: { id: string }[] };
+    expect(list.devices.map(device => device.id).sort()).toEqual([other.sender.id, other.target.id].sort());
+
+    const id = crypto.randomUUID();
+    expect((await sendRelayRequest(owner.senderToken, owner.sender, relayBody(id, owner.target))).status).toBe(202);
+    expect(await (await claimInbox(other.targetToken, other.target)).json()).toEqual({ requests: [] });
+    const url = `${origin}/v1/terminal-relay/requests/${id}`;
+    expect((await fetch(url, { headers: deviceHeaders(other.senderToken, other.sender) })).status).toBe(404);
+    expect(await (await claimInbox(owner.targetToken, owner.target)).json()).toMatchObject({ requests: [{ id }] });
+
+    expect((await fetch(`${origin}/v1/devices/${owner.target.id}`, {
+      method: "DELETE", headers: { authorization: `Bearer ${owner.senderToken}`, origin },
+    })).status).toBe(204);
+    expect((await fetch(`${url}/begin`, {
+      method: "POST", headers: { ...deviceHeaders(owner.targetToken, owner.target), origin },
+    })).status).toBe(403);
+    const status = await fetch(url, { headers: deviceHeaders(owner.senderToken, owner.sender) });
+    expect(await status.json()).toMatchObject({ id, state: "expired" });
   });
 
   test("accepts encrypted response envelopes larger than the generic JSON body limit over HTTP", async () => {

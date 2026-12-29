@@ -1,0 +1,60 @@
+#!/bin/sh
+# Exercise the actual image entry points without publishing ports or using host credentials.
+set -eu
+image=${1:?provide a locally built control-plane image}
+db=
+app=
+cleanup() {
+  if [ -n "$app" ]; then docker rm -fv "$app" >/dev/null; fi
+  if [ -n "$db" ]; then docker rm -fv "$db" >/dev/null; fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+db=$(docker run -d --network none -e POSTGRES_USER=zmux -e POSTGRES_DB=zmux_test \
+  -e POSTGRES_PASSWORD=test-only postgres:18-alpine)
+attempt=0
+until docker exec "$db" pg_isready -q -h 127.0.0.1 -U zmux -d zmux_test; do
+  attempt=$((attempt + 1))
+  [ "$attempt" -lt 30 ] || { echo "Disposable PostgreSQL failed to start" >&2; exit 1; }
+  sleep 1
+done
+
+# Share only the isolated loopback interface. TLS termination is a separate rollout gate.
+run_image() {
+  mode=$1
+  shift
+  docker run "$mode" --pull=never --network "container:$db" \
+    -e NODE_ENV=test -e HOST=127.0.0.1 -e ZMUX_CLOUD_ORIGIN=http://127.0.0.1:3000 \
+    -e DATABASE_URL=postgres://zmux:test-only@127.0.0.1:5432/zmux_test \
+    -e BETTER_AUTH_SECRET=image-test-only-image-test-only-123456 "$image" "$@"
+}
+run_image --rm bun run migrate
+run_image --rm bun run migrate
+run_image --rm bun run cleanup
+app=$(run_image -d)
+docker exec "$app" bun -e '
+  import assert from "node:assert/strict";
+  const origin = "http://127.0.0.1:3000";
+  const get = path => fetch(origin + path, {redirect: "error", signal: AbortSignal.timeout(2000)});
+  for (let i = 0; i < 30; i++) {
+    if ((await get("/health").catch(() => null))?.ok) break;
+    await Bun.sleep(500);
+  }
+  assert.equal((await get("/health")).status, 200);
+  const ready = await get("/ready");
+  assert.equal(ready.status, 200);
+  const {status, capabilities} = await ready.json();
+  assert.equal(status, "ready");
+  const config = await get("/v1/config");
+  assert.equal(config.status, 200);
+  const advertised = await config.json();
+  assert.equal(advertised.cloud_origin, origin);
+  for (const key of ["identity", "devices", "stable_device_identity", "organizations", "terminal_relay"]) {
+    assert.equal(capabilities[key], "ready", key);
+    assert.equal(advertised.capabilities[key], true, key);
+  }
+  assert.equal((await get("/v1/devices")).status, 401);
+  assert.equal((await get("/v1/terminal-relay/inbox")).status, 401);
+  console.log("Packaged control plane passed isolated startup and authentication checks");
+'

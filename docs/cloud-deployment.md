@@ -102,6 +102,52 @@ Local readiness does not verify an existing public route or an authenticated pub
 browser/native flow. The direct public readiness checks passed on 2026-10-19; the authenticated
 terminal-client journey remains unverified.
 
+## Rehearse a candidate before promotion
+
+Run `scripts/check-cloud` with the disposable test environment in
+[cloud CI](../.github/workflows/cloud.yml). The suite truncates tables. Never supply a serving
+database or serving credentials. On a build host with a private registry CA, set
+`ZMUX_BUILD_CA_FILE` to the absolute path of the trusted PEM bundle. BuildKit mounts it
+only during dependency installation. The runtime still needs its own database trust chain.
+
+To retest a locally loaded image, run `scripts/test-cloud-image zmux-cloud:<source-sha>`.
+It starts a new PostgreSQL 18 container with networking disabled and shares only its loopback
+interface with the test containers. It applies migrations twice, runs one cleanup, starts
+the default image command and checks health, schema readiness, advertised capabilities
+and anonymous access denial. No host ports are published. This uses test mode without TLS.
+The package workflow repeats this check on the exact image before archiving it.
+
+## Hosted promotion and rollback
+
+This is a runbook for a future protected Actions job. Confirm the provider, project,
+region, service, database, approved maintenance window and authority for each mutation
+before proceeding. The existing package workflow stops at an archive.
+
+1. Verify the main-branch package checksum, source revision label and image ID. Record the
+   previously working image digest and configuration version. Back up PostgreSQL and verify
+   restoration into a separate disposable database before migration.
+2. Set `NODE_ENV=production`, `ZMUX_CLOUD_ORIGIN=https://zmux.w3api.dev`, `PORT=3000`,
+   `HOST=0.0.0.0` on an isolated container network with ingress restricted to the TLS proxy
+   (use `127.0.0.1` for a same-namespace proxy), and `TRUST_PROXY=false`. Enable proxy
+   trust only when the sole trusted ingress replaces forwarded client IP headers. Preserve
+   client ID `zmux-macos-dev` and exact callback `zmux-dev://oauth/callback`.
+3. Inject `DATABASE_URL` and a stable random `BETTER_AUTH_SECRET` of at least 32 bytes
+   from protected secrets. Use a private PostgreSQL 18 endpoint with a matching hostname
+   and trusted certificate. Omit URL TLS overrides. Run `bun run migrate` once using
+   the candidate image and schema permissions, then start the default command
+   (`bun run start`) with runtime permissions. Keep traffic gated.
+4. Require HTTP 200 on `/health` and `/ready`, including stable identity and relay readiness.
+   Compare `/v1/config` with the approved origin, callback and capabilities. With separately
+   approved test accounts and Macs, verify browser sign-in, native authorization, repeated
+   enrollment, explicit sharing, attach, input, resize, reconnect without replay, isolation
+   from a second account, then disable sharing and revoke. Verify local use with cloud offline.
+   Record results without tokens or terminal contents before admitting traffic.
+5. On failure, hold ingress, stop the candidate and restore the previous compatible image and
+   configuration. Recheck readiness and authentication before reopening. For a first install,
+   leave ingress closed. Preserve the migrated database and backup. There is no down migration.
+   If the prior image cannot use the migrated schema, keep traffic paused and seek explicit
+   recovery approval before any restore that could discard newer writes.
+
 ## Host-selection handoff
 
 If hosted deployment is resumed, extend the package workflow with a deployment job that:
@@ -145,8 +191,11 @@ future serving-database mutations still require separate approval.
 
 ## Remaining service operations
 
-Before production rollout, add scheduled cleanup for expired authorization codes and
-expired/revoked native tokens and device records, plus backups and monitoring. Device
+Before production rollout, schedule `bun run cleanup` with the private service environment.
+Each invocation removes up to 1,000 expired codes and 1,000 expired native tokens.
+Monitor failures and sustained full batches. Define retention separately for revoked records,
+preserving revoked installation identities to prevent reenrollment. Establish off-host backups,
+restore drills and alerts on readiness failures and database capacity. Device
 presence uses an authenticated 15-second lease refreshed by the running app while terminal
 sharing is active; registration alone does not establish that a Mac is currently online.
 

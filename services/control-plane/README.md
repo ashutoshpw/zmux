@@ -164,8 +164,8 @@ VM provisioning, production tunnel ownership and verification, a standalone term
 transactional email delivery, invite/recovery mail journeys, billing, public hosting,
 DNS, TLS ownership and production observability remain open. The control-plane terminal
 relay is implemented as opt-in encrypted RPC through the database to a currently running,
-online macOS app; it does not allocate a VM or start a terminal daemon. Packaged native
-end-to-end proof remains pending. Authenticator MFA and one-use recovery codes are
+online macOS app; it does not allocate a VM or start a terminal daemon. The [packaged native smoke](../../docs/cloud-deployment.md) passed on an earlier build.
+Physical two-Mac validation remains pending. Authenticator MFA and one-use recovery codes are
 implemented as described above. The local Docker workflow includes database backup and
 disposable restore verification; public deployment and callback acceptance remain
 separate gates. `/ready` reports stable device identity and terminal relay as ready only

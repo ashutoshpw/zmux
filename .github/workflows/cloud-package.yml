@@ -25,6 +25,7 @@ jobs:
           SOURCE_SHA: ${{ github.sha }}
         run: |
           docker build --label "org.opencontainers.image.revision=$SOURCE_SHA" --tag "zmux-cloud:$SOURCE_SHA" services/control-plane
+          scripts/test-cloud-image "zmux-cloud:$SOURCE_SHA"
           mkdir -p dist/cloud
           docker save "zmux-cloud:$SOURCE_SHA" | gzip > "dist/cloud/zmux-cloud-$SOURCE_SHA.tar.gz"
           sha256sum "dist/cloud/zmux-cloud-$SOURCE_SHA.tar.gz" > "dist/cloud/zmux-cloud-$SOURCE_SHA.tar.gz.sha256"
