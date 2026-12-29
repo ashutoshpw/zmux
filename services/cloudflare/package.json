@@ -1,0 +1,20 @@
+{
+  "name": "@zmux/cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit && npm run build && node --test test/*.test.mjs",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787"
+  },
+  "dependencies": {
+    "better-auth": "1.7.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261225.1",
+    "@types/node": "26.6.12",
+    "miniflare": "5.20261217.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
+  }
+}

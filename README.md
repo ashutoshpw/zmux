@@ -152,6 +152,10 @@ Mac running macOS 14+.
   with the Rust core.
 - **Cloud service:** `services/control-plane` (identity and device registry).
 
+The [Cloudflare candidate and InstaBox launcher](services/cloudflare/README.md) run
+alongside the PostgreSQL service during evaluation. You can save machine shortcuts
+and attach from a zmux terminal using your own locally signed-in InstaBox account.
+
 More: [architecture](docs/architecture.md) ·
 [native bridge](docs/native-bridge.md) · [dependencies](docs/dependencies.md) ·
 [cloud deployment](docs/cloud-deployment.md)

@@ -1,0 +1,51 @@
+#!/bin/sh
+# Run inside a zmux terminal. The signed-in provider CLI owns credentials and certificates.
+set -eu
+usage() {
+  echo "Usage: zmux-instabox list | create NAME | shell MACHINE | attach MACHINE SESSION | suspend MACHINE | resume MACHINE | delete MACHINE CONFIRM_MACHINE" >&2
+  exit 2
+}
+label() {
+  case "$1" in ""|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_-]*|ibk_*|ibssh_*) usage;; esac
+  [ "${#1}" -le 63 ] || usage
+}
+[ "$#" -gt 0 ] || usage
+action=$1
+shift
+if [ "$action" = list ]; then
+  [ "$#" -eq 0 ] || usage
+  exec instabox ls
+fi
+[ "$#" -ge 1 ] || usage
+machine=$1
+label "$machine"
+case "$action" in
+  attach)
+    [ "$#" -eq 2 ] || usage
+    label "$2"
+    # Refresh the short-lived cert and use the provider's host pin and user configuration.
+    umask 077
+    config=$(mktemp "${TMPDIR:-/tmp}/zmux-instabox.XXXXXXXX")
+    trap 'rm -f "$config"' EXIT
+    trap 'exit 1' HUP INT TERM
+    instabox ssh-cert "$machine" >/dev/null
+    instabox ssh-config "$machine" >"$config"
+    host=$(awk 'tolower($1)=="host" {print $2; exit}' "$config")
+    case "$host" in ""|-*|*[!a-zA-Z0-9._-]*) echo "Missing InstaBox SSH host" >&2; exit 1;; esac
+    # The remote SSH command is interpreted by a shell. Session labels are restricted above.
+    ssh -F "$config" -o StrictHostKeyChecking=yes -o ForwardAgent=no -t "$host" tmux new-session -A -s "$2"
+    ;;
+  delete)
+    [ "$#" -eq 2 ] && [ "$machine" = "$2" ] || usage
+    exec instabox rm "$machine"
+    ;;
+  *)
+    [ "$#" -eq 1 ] || usage
+    case "$action" in
+      create) exec instabox create --name "$machine";;
+      shell) exec instabox ssh "$machine";;
+      suspend|resume) exec instabox "$action" "$machine";;
+      *) usage;;
+    esac
+    ;;
+esac

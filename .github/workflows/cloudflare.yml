@@ -1,0 +1,43 @@
+name: Cloudflare candidate
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'services/cloudflare/**'
+      - 'services/control-plane/public/**'
+      - 'services/control-plane/src/page.ts'
+      - 'services/control-plane/src/security.ts'
+      - '.github/workflows/cloudflare.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/cloudflare/**'
+      - '.github/workflows/cloudflare.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: services/cloudflare
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install wrangler d1 migrations apply DB --local
+      - run: ./package.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zmux-cloudflare-${{ github.event.pull_request.head.sha || github.sha }}
+          path: services/cloudflare/dist/*.tar.gz*
+          if-no-files-found: error
+          retention-days: 14
